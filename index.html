@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRY HARD FF - Lobi Cari Lawan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- FIREBASE SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        body {
+            background-color: #0d0602;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-image: radial-gradient(circle at center, #2c0e02 0%, #0d0602 100%);
+        }
+        .fire-text {
+            text-shadow: 0 0 4px #fff, 0 -2px 10px #ff3b00, 0 -10px 20px #ff8000;
+        }
+        .fire-card {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            background: rgba(20, 10, 5, 0.8);
+            backdrop-filter: blur(10px);
+        }
+        /* Animasi Radar Berputar */
+        @keyframes radar-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .radar-line {
+            animation: radar-spin 2s linear infinite;
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #ea580c; border-radius: 10px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- NAVBAR -->
+    <nav class="bg-[#140a05] border-b border-orange-950/40 px-4 py-4 sticky top-0 z-50">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-crosshairs text-orange-500 text-xl animate-pulse"></i>
+                <span class="text-xl font-black tracking-wider text-orange-500 fire-text">TRY HARD <span class="text-white text-base">MATCH</span></span>
+            </div>
+            <div id="status-koneksi" class="text-[9px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold">
+                <i class="fa-solid fa-circle-check mr-1"></i> Live Server
+            </div>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-md w-full mx-auto px-4 py-4 flex-grow space-y-4">
+        
+        <!-- SCREEN 1: SETUP PROFIL & TOMBOL CARI (AWAL) -->
+        <div id="screen-setup" class="space-y-4">
+            <div class="fire-card p-4 rounded-xl space-y-3">
+                <h2 class="text-xs font-black text-orange-500 uppercase tracking-wider"><i class="fa-solid fa-user-gear mr-1"></i> Pengaturan Tim</h2>
+                <div>
+                    <label class="block text-[10px] text-gray-400 font-bold uppercase mb-1">Nama Tim / Nick Kamu</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="player-team-name" value="TIM_TRYHARD" class="flex-grow bg-[#1c0f09] border border-orange-900/40 rounded-lg px-3 py-2 text-xs text-white font-bold focus:outline-none">
+                        <button onclick="simpanNamaTim()" class="bg-orange-600 hover:bg-orange-500 text-white font-black text-xs px-4 rounded-lg transition">SET</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-gray-400 font-bold uppercase mb-1">Pilih Mode Game</label>
+                    <select id="player-mode" class="w-full bg-[#1c0f09] border border-orange-900/40 rounded-lg p-2 text-xs text-white font-bold focus:outline-none">
+                        <option value="Clash Squad (4v4)">Clash Squad (4v4)</option>
+                        <option value="Solo (1v1)">Solo (1v1)</option>
+                        <option value="Duo (2v2)">Duo (2v2)</option>
+                        <option value="Full Map">Full Map (Battle Royale)</option>
+                    </select>
+                </div>
+                <button onclick="mulaiMencariLawan()" class="w-full bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider transition shadow-lg flex justify-center items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i> Mulai Cari Lawan
+                </button>
+            </div>
+
+            <!-- LIVE LOBBY MONITOR (LIHAT ORANG LAIN YANG LAGI ONLINE) -->
+            <div class="fire-card rounded-xl overflow-hidden">
+                <div class="p-3 bg-[#140a05] border-b border-orange-950/40">
+                    <h3 class="text-xs font-black text-white uppercase tracking-wider">Antrean Player Aktif</h3>
+                </div>
+                <div class="max-h-[180px] overflow-y-auto divide-y divide-orange-950/10 text-xs" id="lobby-list">
+                    <div class="text-center text-gray-500 italic p-4">Lobi kosong, klik tombol diatas untuk mengantre.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: HALAMAN MENCARI LAWAN + ANIMASI RADAR + STOPWATCH -->
+        <div id="screen-searching" class="fire-card p-6 rounded-xl space-y-6 hidden text-center">
+            <h2 class="text-sm font-black text-orange-500 uppercase tracking-widest animate-pulse">Sedang Mencari Lawan...</h2>
+            
+            <!-- Visual Efek Radar Pencarian -->
+            <div class="relative w-32 h-32 mx-auto rounded-full border border-orange-500/30 bg-orange-950/5 flex items-center justify-center overflow-hidden">
+                <div class="absolute inset-0 border border-orange-500/10 rounded-full scale-75"></div>
+                <div class="absolute inset-0 border border-orange-500/10 rounded-full scale-50"></div>
+                <!-- Garis menyapu (radar line) -->
+                <div class="radar-line absolute top-0 left-1/2 w-0.5 h-1/2 bg-gradient-to-b from-orange-500 to-transparent origin-bottom"></div>
+                <i class="fa-solid fa-crosshairs text-2xl text-orange-500/60"></i>
+            </div>
+
+            <!-- STOPWATCH CONTAINER -->
+            <div class="space-y-1">
+                <span class="text-[10px] text-gray-400 font-mono uppercase tracking-wider block">Waktu Menunggu</span>
+                <div id="stopwatch-display" class="text-3xl font-black font-mono tracking-widest text-amber-400 fire-text">00:00</div>
+                <span class="text-[10px] text-zinc-500 block" id="searching-desc">Harap tunggu sampai admin mengawinkan room kamu...</span>
+            </div>
+
+            <button onclick="batalkanMencari()" class="bg-zinc-900 border border-zinc-800 hover:border-red-950 text-gray-400 hover:text-red-400 font-bold text-xs py-2 px-4 rounded-lg transition uppercase cursor-pointer">
+                <i class="fa-solid fa-xmark mr-1"></i> Batalkan Antrean
+            </button>
+        </div>
+
+        <!-- SCREEN 3: GRUP OBROLAN PRIVAT (BEGITU DAPAT MUSUH) -->
+        <div id="screen-chat" class="fire-card rounded-xl overflow-hidden hidden">
+            <div class="p-3 bg-emerald-950/40 border-b border-emerald-900/30 flex justify-between items-center">
+                <div>
+                    <span class="text-[9px] bg-emerald-500 text-black px-1.5 py-0.5 rounded font-black uppercase mr-1">Matched</span>
+                    <span class="text-xs font-black text-white" id="text-nama-musuh">VS LAWAN</span>
+                </div>
+                <span class="text-[9px] text-gray-400 font-mono font-bold" id="text-mode-grup">Mode</span>
+            </div>
+
+            <div class="p-3 h-[250px] overflow-y-auto space-y-2 bg-black/30 text-xs" id="box-pesan-chat"></div>
+
+            <div class="p-2 bg-[#140a05] border-t border-orange-950/40 flex gap-1.5">
+                <input type="text" id="input-chat-player" placeholder="Ketik ID Room, password, atau chat..." class="flex-grow bg-[#1c0f09] border border-orange-900/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none">
+                <button onclick="kirimChatPlayer()" class="bg-orange-600 hover:bg-orange-500 text-white px-3 rounded-lg text-xs font-bold transition">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-[#080301] text-zinc-600 text-[10px] text-center py-3 border-t border-orange-950/20">
+        <p>©️ 2026 TRY HARD FF. Masuk antrean & tunggu di-match admin.</p>
+    </footer>
+
+    <!-- SCRIPT JAVASCRIPT FIX DAN LENGKAP -->
+    <script>
+        // === KONFIGURASI FIREBASE ASLI KAMU ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyBXpBmOyQrXhJMgQGOxrKIER1tu0EWbqvY",
+            authDomain: "try-hard-22b71.firebaseapp.com",
+            databaseURL: "https://try-hard-22b71-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "try-hard-22b71",
+            storageBucket: "try-hard-22b71.firebasestorage.app",
+            messagingSenderId: "376851201702",
+            appId: "1:376851201702:web:628f9baa62620e5aa07e67"
+        };
+
+        let db;
+        try { 
+            firebase.initializeApp(firebaseConfig); 
+            db = firebase.database(); 
+            document.getElementById('status-koneksi').innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Live Server';
+        } catch(e) {
+            document.getElementById('status-koneksi').innerHTML = '<i class="fa-solid fa-circle-nodes mr-1"></i> Local Test Mode';
+        }
+
+        // Generate ID unik untuk handphone player ini
+        let uniqueUserId = localStorage.getItem('tryhard_user_uid') || "usr_" + Date.now();
+        localStorage.setItem('tryhard_user_uid', uniqueUserId);
+
+        // Load nama lama jika tersimpan
+        if(localStorage.getItem('tryhard_player_name')) {
+            document.getElementById('player-team-name').value = localStorage.getItem('tryhard_player_name');
+        }
+
+        let namaSaya = document.getElementById('player-team-name').value;
+        let roomGabunganSaya = null;
+        let stopwatchInterval = null;
+        let totalDetik = 0;
+
+        function simpanNamaTim() {
+            let nama = document.getElementById('player-team-name').value.trim();
+            if(!nama) return alert("Isi dulu nama tim kamu!");
+            localStorage.setItem('tryhard_player_name', nama);
+            namaSaya = nama;
+            alert("Nama berhasil disimpan!");
+        }
+
+        // ==========================================
+        // FUNGSI 1: USER KLIK CARI LAWAN -> PINDAH SCREEN & JALANKAN TIMERS
+        // ==========================================
+        function mulaiMencariLawan() {
+            namaSaya = document.getElementById('player-team-name').value.trim();
+            let mode = document.getElementById('player-mode').value;
+            if(!namaSaya) return alert("Masukkan nama tim/nick kamu dulu!");
+
+            // 1. Pindah Tampilan ke halaman Mencari (Radar & Stopwatch)
+            document.getElementById('screen-setup').classList.add('hidden');
+            document.getElementById('screen-searching').classList.remove('hidden');
+
+            // 2. Mulai Hitung Stopwatch dari 00:00
+            totalDetik = 0;
+            document.getElementById('stopwatch-display').innerText = "00:00";
+            
+            clearInterval(stopwatchInterval);
+            stopwatchInterval = setInterval(() => {
+                totalDetik++;
+                let menit = Math.floor(totalDetik / 60);
+                let detik = totalDetik % 60;
+                
+                let formatMenit = menit < 10 ? "0" + menit : menit;
+                let formatDetik = detik < 10 ? "0" + detik : detik;
+                
+                document.getElementById('stopwatch-display').innerText = `${formatMenit}:${formatDetik}`;
+            }, 1000);
+
+            // 3. Set data status ke database agar dibaca Admin
+            let dataAntrean = {
+                id: uniqueUserId,
+                nama: namaSaya,
+                mode: mode,
+                status: "Searching"
+            };
+
+            if(db) {
+                db.ref('lobby/' + uniqueUserId).set(dataAntrean);
+            }
+        }
+
+        // ==========================================
+        // FUNGSI 2: BATALKAN ANTREAN
+        // ==========================================
+        function batalkanMencari() {
+            clearInterval(stopwatchInterval);
+            if(db) {
+                db.ref('lobby/' + uniqueUserId).remove();
+            }
+            document.getElementById('screen-searching').classList.add('hidden');
+            document.getElementById('screen-setup').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // TRACKING STREAMING REALTIME
+        // ==========================================
+        if(db) {
+            // Monitor list antrean orang lain yang sedang aktif nyari
+            db.ref('lobby').on('value', (snapshot) => {
+                const list = snapshot.val() || {};
+                const listDiv = document.getElementById('lobby-list');
+                listDiv.innerHTML = "";
+                
+                let count = 0;
+                Object.keys(list).forEach((k) => {
+                    let u = list[k];
+                    if(u.status === "Searching") {
+                        count++;
+                        listDiv.innerHTML += `
+                            <div class="p-2.5 flex justify-between items-center bg-black/10">
+                                <span class="font-bold text-gray-200"><i class="fa-solid fa-user text-orange-600/70 mr-1.5"></i>${u.nama}</span>
+                                <span class="text-[10px] text-orange-400 font-bold bg-orange-950/40 px-2 py-0.5 rounded border border-orange-900/30">${u.mode}</span>
+                            </div>
+                        `;
+                    }
+                });
+                if(count === 0) {
+                    listDiv.innerHTML = `<div class="text-center text-gray-500 italic p-4">Lobi kosong, klik tombol diatas untuk mengantre.</div>`;
+                }
+            });
+
+            // Monitor apakah Admin sudah menjodohkan nama tim kamu ke sebuah Room
+            db.ref('rooms').on('value', (snapshot) => {
+                const rooms = snapshot.val() || {};
+                let ketemuRoom = null;
+
+                Object.keys(rooms).forEach((rk) => {
+                    let room = rooms[rk];
+                    if(room.namaA === namaSaya || room.namaB === namaSaya) {
+                        ketemuRoom = room;
+                    }
+                });
+
+                // Jika jodoh ditemukan, stop stopwatch, langsung buka chat
+                if(ketemuRoom) {
+                    clearInterval(stopwatchInterval);
+                    roomGabunganSaya = ketemuRoom.id;
+                    
+                    document.getElementById('screen-searching').classList.add('hidden');
+                    document.getElementById('screen-setup').classList.add('hidden');
+                    document.getElementById('screen-chat').classList.remove('hidden');
+
+                    let lawan = ketemuRoom.namaA === namaSaya ? ketemuRoom.namaB : ketemuRoom.namaA;
+                    document.getElementById('text-nama-musuh').innerText = `VS ${lawan}`;
+                    document.getElementById('text-mode-grup').innerText = ketemuRoom.mode;
+
+                    renderChatMessages(ketemuRoom.pesan);
+                } else {
+                    // Jika room dihapus oleh admin, kembalikan tampilan player ke lobi awal
+                    if (roomGabunganSaya) {
+                        roomGabunganSaya = null;
+                        document.getElementById('screen-chat').classList.add('hidden');
+                        document.getElementById('screen-setup').classList.remove('hidden');
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // SYSTEM CHAT REALTIME
+        // ==========================================
+        function renderChatMessages(pesanObj) {
+            const chatBody = document.getElementById('box-pesan-chat');
+            chatBody.innerHTML = "";
+            if(!pesanObj) return;
+
+            Object.keys(pesanObj).forEach((k) => {
+                let m = pesanObj[k];
+                let isMe = m.pengirim === namaSaya;
+                let isAdmin = m.pengirim === "Admin";
+                
+                let balon = "";
+                if(isAdmin) {
+                    balon = `
+                        <div class="bg-red-950/50 border border-red-900/40 p-2 rounded-lg text-gray-200 text-center">
+                            <span class="text-[8px] text-red-400 font-black uppercase block">🛡️ INFO ADMIN</span>
+                            <p>${m.teks}</p>
+                        </div>
+                    `;
+                } else if(isMe) {
+                    balon = `
+                        <div class="bg-[#24130b] border border-orange-950/40 p-2 rounded-lg text-gray-200 max-w-[85%] ml-auto text-right">
+                            <span class="text-[8px] text-orange-400 font-black block">KAMU</span>
+                            <p class="text-left">${m.teks}</p>
+                        </div>
+                    `;
+                } else {
+                    balon = `
+                        <div class="bg-zinc-800 border border-zinc-700/40 p-2 rounded-lg text-gray-200 max-w-[85%]">
+                            <span class="text-[8px] text-amber-400 font-black block">${m.pengirim}</span>
+                            <p>${m.teks}</p>
+                        </div>
+                    `;
+                }
+                chatBody.innerHTML += balon;
+            });
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+
+        function kirimChatPlayer() {
+            const input = document.getElementById('input-chat-player');
+            let teks = input.value.trim();
+            if(!teks || !roomGabunganSaya) return;
+
+            if(db) {
+                db.ref('rooms/' + roomGabunganSaya + '/pesan').push({
+                    pengirim: namaSaya,
+                    teks: teks
+                });
+            }
+            input.value = "";
+        }
+    </script>
+</body>
+</html>
